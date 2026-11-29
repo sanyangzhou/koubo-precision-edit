@@ -11,7 +11,8 @@
 - SKILL.md「首次使用预期」表：模型下载体积、CPU 转写耗时、兜底下载的等待量与告知话术
 
 ### Fixed
-- **跨平台字体崩溃**：gen_cover.py 写死 `C:/Windows/Fonts` 在 Mac 直接崩 → Noto Sans SC（OFL）打包进 `scripts/fonts/`，加载改四级兜底（技能内 → Windows 系统 → Mac/Linux 系统 → 报错指引）
+- **跨平台字体崩溃**：gen_cover.py 写死 `C:/Windows/Fonts` 在 Mac 直接崩 → Noto Sans SC（OFL）子集化（ASCII+GB2312+常用符号，2.2MB）打包进 `scripts/fonts/`，加载改四级兜底（技能内 → Windows 系统 → Mac/Linux 系统 → 报错指引）；标题含子集外生僻字时自动整段切系统字体，防豆腐块（cmap 手动解析，不依赖 fontTools）
+- 技能包体积压缩至 1.4MB（全量字体 10.5MB 超出平台 3MB 上限）
 - **模型缓存写死盘符**：HF_HOME 固定 E:/ 在无 E 盘机器失效 → 有 E 盘才启用，否则默认用户缓存目录
 
 ## 1.2.0 - 2026-11-18

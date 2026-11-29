@@ -21,27 +21,92 @@ BUNDLED_FONT = os.path.join(_SCRIPT_DIR, 'fonts', 'NotoSansSC-Regular.ttf')  # �
 WIN_FONT = 'C:/Windows/Fonts/msyhbd.ttc'   # 微软雅黑 Bold
 WIN_FONT_REG = 'C:/Windows/Fonts/msyh.ttc'
 
+_CMAP_CACHE = {}
 
-def load_font(size, bold=True):
-    """字体三级兜底：技能内打包字体（Win/Mac 通用）→ Windows 系统字体 → 明确报错。
+def _font_covers(path, text):
+    """检查字体 cmap 是否覆盖 text 的所有字符（防生僻字渲染成豆腐块）。
 
-    2026-11-29：旧版写死 C:/Windows/Fonts，Mac 用户封面直接崩；Noto.ttf 打包后彻底解决。
-    技能内字体只有 Regular 一个字重——标题靠 stroke_width 提供粗度，观感一致。
+    技能内字体是子集（ASCII+GB2312+常用符号，~2MB，压平台 3MB 限制），
+    生僻字/部分繁体不在其中——检测到缺字就整段切系统字体兜底。
+    cmap 手动解析 sfnt（format 4/12），不依赖 fontTools。
     """
-    from PIL import ImageFont
-    if os.path.exists(BUNDLED_FONT):
-        return ImageFont.truetype(BUNDLED_FONT, size)
-    # Windows 系统字体兜底
-    candidates = [WIN_FONT, WIN_FONT_REG, 'C:/Windows/Fonts/simhei.ttf']
-    for path in candidates:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    # Mac/Linux 系统常见 CJK 字体兜底
-    for path in ('/System/Library/Fonts/PingFang.ttc',
+    if path in _CMAP_CACHE:
+        return all(ord(c) in _CMAP_CACHE[path] for c in text)
+    import struct
+    codes = set()
+    with open(path, 'rb') as f:
+        data = f.read()
+    num_tables = struct.unpack('>H', data[4:6])[0]
+    cmap_off = None
+    for i in range(num_tables):
+        rec = data[12 + 16 * i: 12 + 16 * (i + 1)]
+        if rec[:4] == b'cmap':
+            cmap_off = struct.unpack('>I', rec[8:12])[0]
+            break
+    if cmap_off is None:
+        _CMAP_CACHE[path] = None  # 解析不了就默认可用，交给渲染层
+        return True
+    n = struct.unpack('>H', data[cmap_off + 2:cmap_off + 4])[0]
+    best = None  # (platformID, encodingID, sub_off)，3/10 > 3/1 > 0/*
+    for i in range(n):
+        p = cmap_off + 4 + 8 * i
+        pid, eid, off = struct.unpack('>HHI', data[p:p + 8])
+        if (pid, eid) == (3, 10):
+            best = (pid, eid, cmap_off + off)
+        elif (pid, eid) == (3, 1) and (best is None or best[1] < 10):
+            best = (pid, eid, cmap_off + off)
+        elif pid == 0 and best is None:
+            best = (pid, eid, cmap_off + off)
+    if best is None:
+        _CMAP_CACHE[path] = None
+        return True
+    sub = best[2]
+    fmt = struct.unpack('>H', data[sub:sub + 2])[0]
+    if fmt == 12:
+        n_groups = struct.unpack('>I', data[sub + 12:sub + 16])[0]
+        for g in range(n_groups):
+            s, e = struct.unpack('>II', data[sub + 16 + 12 * g: sub + 24 + 12 * g])
+            codes.update(range(s, e + 1))
+    elif fmt == 4:
+        seg2 = struct.unpack('>H', data[sub + 6:sub + 8])[0]
+        seg = seg2 // 2
+        end_base = sub + 14
+        start_base = end_base + seg2 + 2
+        for i in range(seg):
+            s = struct.unpack('>H', data[start_base + 2 * i: start_base + 2 * i + 2])[0]
+            e = struct.unpack('>H', data[end_base + 2 * i: end_base + 2 * i + 2])[0]
+            if s == 0xFFFF:
+                continue
+            codes.update(range(s, e + 1))
+    _CMAP_CACHE[path] = codes
+    return all(ord(c) in codes for c in text) if codes else True
+
+
+def _system_font():
+    for path in (WIN_FONT, WIN_FONT_REG, 'C:/Windows/Fonts/simhei.ttf',
+                 '/System/Library/Fonts/PingFang.ttc',
                  '/System/Library/Fonts/STHeiti Medium.ttc',
                  '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'):
         if os.path.exists(path):
-            return ImageFont.truetype(path, size)
+            return path
+    return None
+
+
+def load_font(size, bold=True, text=None):
+    """字体四级兜底：技能内打包字体（覆盖足且无缺字）→ Windows/Mac/Linux 系统字体 → 明确报错。
+
+    2026-11-29：旧版写死 C:/Windows/Fonts，Mac 用户封面直接崩；Noto 子集打包后解决。
+    平台限制技能包 ≤3MB，字体子集化到常用字——标题含子集外字符时整段切系统字体，
+    避免生僻字渲染成豆腐块。
+    """
+    from PIL import ImageFont
+    if os.path.exists(BUNDLED_FONT) and (text is None or _font_covers(BUNDLED_FONT, text)):
+        return ImageFont.truetype(BUNDLED_FONT, size)
+    sys_path = _system_font()
+    if sys_path:
+        return ImageFont.truetype(sys_path, size)
+    if os.path.exists(BUNDLED_FONT):  # 系统全没有，宁可子集渲染（可能个别缺字）也不直接死
+        return ImageFont.truetype(BUNDLED_FONT, size)
     raise RuntimeError(
         '找不到任何可用中文字体（技能内 fonts/NotoSansSC-Regular.ttf 丢失且系统无中文字体）。'
         '请从 https://fonts.google.com/noto 下载 Noto Sans SC 放到 scripts/fonts/ 目录')
@@ -156,15 +221,16 @@ def draw_text(img_bgr, title, subtitle):
     lines = split_balanced(title)
     # 字号自适应：任一行超过画布 92% 宽就缩小字号，直到全部放下（最低 40）
     size = 96
+    all_text = ''.join(lines) + (subtitle or '')
     while size > 40:
         stroke = max(3, size // 14)
-        font = load_font(size)
+        font = load_font(size, text=all_text)
         if all((d.textbbox((0, 0), ln, font=font, stroke_width=stroke)[2]
                 - d.textbbox((0, 0), ln, font=font, stroke_width=stroke)[0])
                <= W * 0.92 for ln in lines):
             break
         size -= 4
-    font = load_font(size)
+    font = load_font(size, text=all_text)
     y = int(H * 0.60)
     stroke = max(3, size // 14)
     for ln in lines:
@@ -174,7 +240,7 @@ def draw_text(img_bgr, title, subtitle):
                stroke_width=stroke, stroke_fill=(20, 12, 8, 255))
         y += int(size * 1.22)
     if subtitle:
-        f2 = load_font(int(size * 0.42), bold=False)
+        f2 = load_font(int(size * 0.42), bold=False, text=subtitle)
         bbox = d.textbbox((0, 0), subtitle, font=f2, stroke_width=2)
         tw = bbox[2] - bbox[0]
         d.text(((W - tw) // 2 - bbox[0], y + 18), subtitle, font=f2,
