@@ -5,7 +5,7 @@
 **Talking-Head Word-Level Precision Editor**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/sanyangzhou/koubo-precision-edit/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](https://github.com/sanyangzhou/koubo-precision-edit/releases)
 [![Release](https://img.shields.io/github/v/release/sanyangzhou/koubo-precision-edit?color=green)](https://github.com/sanyangzhou/koubo-precision-edit/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)]()
 
@@ -34,6 +34,7 @@ Gitee 镜像（国内访问更快）：https://gitee.com/sanyangzhou/koubo-preci
 | 网感封面 | 选帧（清晰度+人脸+睁眼打分）→ 3:4 竖版封面，标题超宽自动缩字号 |
 | 质检闸门 | 成片回转写逐条复核字幕区间实听内容，不 PASS 不交付 |
 | 决策单 | 所有剪切点以决策单形式给用户确认，未经确认绝不动刀 |
+| 跨平台字体 | Noto Sans SC 随技能分发，封面生成 Win/Mac/Linux 通吃，不依赖系统字体 |
 
 ## 安装
 
@@ -49,8 +50,8 @@ git clone https://github.com/sanyangzhou/koubo-precision-edit.git ~/.claude/skil
 
 # 方式二：下载 zip（国内网络慢就用 Gitee 镜像或 gh-proxy 直链）
 # Gitee 镜像：git clone https://gitee.com/sanyangzhou/koubo-precision-edit.git ~/.claude/skills/koubo-precision-edit
-# 正式版直链：https://github.com/sanyangzhou/koubo-precision-edit/archive/refs/tags/v1.2.0.zip
-# gh-proxy 加速：https://gh-proxy.com/https://github.com/sanyangzhou/koubo-precision-edit/archive/refs/tags/v1.2.0.zip
+# 正式版直链：https://github.com/sanyangzhou/koubo-precision-edit/archive/refs/tags/v1.3.0.zip
+# gh-proxy 加速：https://gh-proxy.com/https://github.com/sanyangzhou/koubo-precision-edit/archive/refs/tags/v1.3.0.zip
 ```
 
 ### 依赖说明（缺什么都能干活，能力边界如实告知）
@@ -58,7 +59,7 @@ git clone https://github.com/sanyangzhou/koubo-precision-edit.git ~/.claude/skil
 | 级别 | 依赖 | 缺失时 |
 | --- | --- | --- |
 | L0 必须 | ffmpeg | 脚本自动定位 PATH / imageio-ffmpeg；都没有则一条 `pip install imageio-ffmpeg` 补齐 |
-| L1 词级 | faster-whisper | 部分机器 ctranslate2 原生层会 segfault → 自动降级 whisper.cpp / 段级模式 |
+| L1 词级 | faster-whisper | 部分机器 ctranslate2 原生层会 segfault → 自动下载 whisper.cpp 预编译包 + ggml 模型继续转写（走国内镜像），产出同构 |
 | L1 表情 | opencv-python==4.10.0.84 | 5.x 移除了人脸级联，必须钉版本；装不上跳过表情体检 |
 | L2 对齐 | opencc-python-reimplemented | 装不上则用内置 349 字繁简兜底映射 |
 
@@ -89,6 +90,7 @@ git clone https://github.com/sanyangzhou/koubo-precision-edit.git ~/.claude/skil
 - [x] 停顿区表情体检（一次性过）
 - [x] 字幕实测校准 + 回转写质检
 - [x] ffmpeg 自动定位与自动安装
+- [x] 环境自愈：字体打包跨平台、whisper.cpp 自动兜底、模型镜像下载、进度与耗时预期
 - [ ] Pro：素材穿插自动化、封面多风格、BGM 卡点、多平台规格批量输出
 
 ## License

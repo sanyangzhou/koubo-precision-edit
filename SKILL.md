@@ -2,9 +2,9 @@
 name: koubo-precision-edit
 display_name: 口播词级精剪
 display_name_en: Word-Level Talking-Head Editor
-version: 1.2.0
-description: 口播短视频全流程精剪流水线。当用户提供口播/访谈/知识类素材或口播稿，要求掐停顿、去口误、去废话、删多余画面、卡节奏、加字幕、配音配乐、素材穿插、加转场、调构图、调色、做包装、出成片或剪映草稿时使用。TRIGGER：口播精剪、剪口播、去口误、去气口、删停顿、烧字幕、打字幕轴、口播成片、表情体检、素材穿插、画中画、封面生成、词级精剪、粗剪、卡点、出剪映草稿、多版本节奏。
-description_zh: 口播短视频全流程精剪流水线，一次交付直接进精修：语音自动识别、生成并补齐字幕；词级体检揪出口误、重复、隐藏结巴，免人工修字；停顿区表情体检自动检测撇眼/闭眼，切点自动避开表情帧；素材展示智能穿插——按台词语义把图片/视频素材自动排进合适的时间位置；字幕轴实测校准逐帧对齐；自动生成 3:4 网感封面；BGM 智能混音与响度归一；成片回转写逐条复核，不 PASS 不交付。9 步流程 + 决策单闸门，支持 ffmpeg 本地渲染与剪映草稿双路线，环境缺失自动补齐。触发词：口播精剪、剪口播、去口误、去气口、删停顿、烧字幕、打字幕轴、口播成片、表情体检、素材穿插、画中画、封面生成、词级精剪、粗剪、卡点、出剪映草稿。
+version: 1.3.0
+description: 帮你把不成型的口播素材剪成干净利落的成片：自动听出每个字、揪出口误重复卡壳让你确认后剪掉，字幕自动生成并逐词对齐，还能自动挑最上镜的一帧做封面。不需要会剪辑，电脑缺软件它会自动装好；可以生成剪映草稿让你继续加工。适合口播、访谈、知识类短视频创作者。TRIGGER：口播精剪、剪口播、去口误、去气口、删停顿、烧字幕、打字幕轴、口播成片、表情体检、素材穿插、画中画、封面生成、词级精剪、粗剪、卡点、出剪映草稿、多版本节奏。
+description_zh: 发口播视频最头疼的事，这个技能全包了——口误卡壳重复：逐词听出来、列清单给你确认后再剪，成片干净利落；字幕不用手打：自动生成、自动纠错（人名品牌单独标出来问你）、逐词对齐，不会比嘴慢半拍；剪掉的每一刀都自动避开你眨眼闭眼的画面，不会剪出"突然闭眼"的怪表情；有图片素材就按你说话的内容自动排进合适位置；自动生成 3:4 网感封面（自动挑最清晰最上镜的一帧）；配乐自动压低不抢人声、全片音量统一；交片前把成片"再听一遍"逐句核对，不通过不放行。你全程只需要做一件事：看一份"哪里要剪"的清单点头确认。产出可以是剪好直接能发的成片，也可以是剪映草稿（你在剪映里继续加工）。电脑上没装剪辑软件也没关系，缺什么它自动补什么。触发词：口播精剪、剪口播、去口误、去气口、删停顿、烧字幕、打字幕轴、口播成片、表情体检、素材穿插、画中画、封面生成、词级精剪、粗剪、卡点、出剪映草稿。
 description_en: Full-pipeline precision editing for talking-head short videos, delivered edit-ready in one pass. Auto speech recognition generates and completes subtitles; word-level audit catches stutters, slips and hidden repeats with zero manual transcript fixing; pause-zone expression scan detects eye-closing/blinking frames and steers cut points away from them; smart B-roll insertion places supplementary image/video clips at semantically fitting moments; subtitle sync is measured and frame-accurate; auto-generates 3:4 covers; BGM mixing with loudness normalization; final video is re-transcribed and must PASS before delivery. 9-step workflow with a mandatory cutlist gate; local ffmpeg rendering and JianYing draft fallback; missing dependencies auto-installed.
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion
 ---
@@ -47,12 +47,22 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion
   装不上则降级走**剪映草稿路线**（出 `draft_content.json`，用户在剪映里导出）
 - 两条都不通 → 明确报错退出，不谎称能出片
 
+**首次使用预期（管理等待，防"以为卡死"）**——以下等待都是正常现象，第 3 步开始转写前主动告知用户：
+
+| 环节 | 首次等待 | 之后的等待 | 用户会看到什么 |
+| --- | --- | --- | --- |
+| 转写模型下载 | 约 75MB-1.5GB（tiny~medium，自动按核数选档），走国内镜像 hf-mirror.com | 0（离线可用） | 脚本打印「首次使用需下载约 XX MB 模型」 |
+| CPU 转写 | 约素材时长的 0.8~3 倍（核数越少越接近 3 倍） | 同左（硬件决定） | 百分比进度逐行刷新，不是无响应 |
+| whisper.cpp 兜底（仅 segfault 机器触发） | 首次自动下载主程序+ggml 模型约 150MB | 0 | 脚本逐步打印下载进度 |
+
+话术示例：「第一次用要先下载语音模型（约 XX MB，走国内镜像），下载完开始转写；你的素材 X 秒，预计转写 X~X 分钟，有实时进度。」
+
 **依赖分级与降级模式**（缺什么都能干活，但能力边界必须如实告知）：
 
 | 级别 | 依赖 | 缺失时 |
 | --- | --- | --- |
 | L0 必须 | ffmpeg | 脚本自动定位 PATH / imageio-ffmpeg；都没有时智能体直接 `pip install imageio-ffmpeg` 补齐，失败才报错并降级（见上） |
-| L1 词级 | faster-whisper | 尝试 `pip install faster-whisper`；装不上 → **降级模式 A**。⚠️ 已装但运行崩溃（import 即崩 / 构造即崩，ctranslate2 原生层 segfault，部分机器存在）→ 改用 whisper.cpp（纯 C，无 torch/ctranslate2 依赖，二进制 + ggml 模型免管理员可下载），模型从 base 起步 → **降级模式 A**（段级，无词级） |
+| L1 词级 | faster-whisper | 尝试 `pip install faster-whisper`；装不上 → **降级模式 A**。⚠️ 已装但运行崩溃分两类：**可捕获异常**（import 报错/模型下载失败）由 `transcribe_local.py` 输出人话指引；**segfault**（进程直接消失、返回码为负、无产物文件）进程内无法捕获，判定后**立即自动改跑 `scripts/fallback_whispercpp.py`**（whisper.cpp 纯 C 兜底，首次运行自动下载主程序+ggml 模型，走国内镜像），无需询问用户 → 走 whisper.cpp 即为**降级模式 A**（段级，无词级探针，须如实告知） |
 | L1 表情 | opencv-python**==4.10.0.84**（5.x 移除了人脸级联，必须钉版本） | 装不上 → 跳过表情体检，交付说明里标注「未做表情体检，接缝返工风险高」 |
 | L2 对齐 | opencc-python-reimplemented（成片回转写常输出繁体） | 装不上 → verify_sync 的繁简归一化关掉，误报率上升需人工比对 |
 
@@ -83,6 +93,16 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion
 
 **汇报格式**：几条素材、总时长、规格是否统一、有无明显问题（缺音轨/时长异常）。
 汇报完等用户点头，再进第 3 步。
+
+**带字幕的输入先验形态再动手**（禁止见带字幕视频就判"做不了"）：
+
+| 形态 | 检测方式 | 字幕层可做的事 |
+| --- | --- | --- |
+| 软字幕（字幕轨嵌在 mp4/mkv 容器里） | ffprobe 查流 | 提取出来直接用：文本对照校对、样式可重烧，字幕层全权限 |
+| 外挂字幕（素材旁有 .srt/.ass 文件） | 查文件 | 同上，全权限 |
+| 烧录字幕（字幕烙在画面里） | 前两者皆无 → 抽帧确认 | 保留原字幕，其余工序（掐停顿/去口误/调色/封面等）照常做，切点避开字幕带；如实告知字幕层不可改。OCR 重建（提取重烧）链路尚未脚本化，不承诺 |
+
+检测结论（哪种形态 + 字幕层怎么处理）写进第 2 步汇报。
 
 ### 第 3 步 · 转写打轴 + 文本校对
 
@@ -213,6 +233,8 @@ python scripts/gen_cover.py --video 成片.mp4 --out 03_交付/封面.png \
 - 底部渐变暗条盖残留字幕；标题均衡断行白字黑描边
 - 标题内容是文案决策：默认取用户素材的钩子句，决策单环节一并确认
 
+**字幕烧录可逆（铁律级，不可省略）**：烧字幕永远是最后一道工序，且必须留下"后悔药"——烧录前先归档三件套到 `03_交付/`：①未烧字幕定稿片 ②`.ass` 字幕文件 ③词级时间轴（perception/words.json）。烧录版仅用于直接发布。之后改字体、改样式、改字幕特效 = 改 .ass 从定稿片重烧，分钟级完成、零画质损失。**没有原料件的烧录是死工序，禁止。**
+
 ## 三、九项诉求落点
 
 | 诉求 | 落点 | 手段 |
@@ -236,7 +258,7 @@ python scripts/gen_cover.py --video 成片.mp4 --out 03_交付/封面.png \
 00_素材源/   只读
 01_工作区/   转写、切点、决策单、快照（删掉即可完全复原）
 02_成片/     渲染输出
-03_交付/     SRT、封面、QA 报告
+03_交付/     SRT、封面、QA 报告、未烧字幕定稿片 + .ass + 词级时间轴（可逆三件套）
 04_术语库/   termbase.json，字幕纠错用
 ```
 
@@ -260,7 +282,8 @@ python scripts/gen_cover.py --video 成片.mp4 --out 03_交付/封面.png \
 
 | 脚本 | 用途 | 何时跑 |
 | --- | --- | --- |
-| `transcribe_local.py` | 转写打轴，出 JSON + SRT | 第 3 步 |
+| `transcribe_local.py` | 转写打轴，出 JSON + SRT（`--model auto` 按核数自动选档，自带下载指引/进度/耗时预期） | 第 3 步 |
+| `fallback_whispercpp.py` | whisper.cpp 兜底转写（主程序+ggml 模型自动下载，产出与主路线同构） | 第 3 步，仅当 transcribe_local segfault/装不上 faster-whisper |
 | `word_audit.py` | 词级体检：重复 / 空档 / 切片探针 | 第 4 步，必跑 |
 | `pause_expression_scan.py` | 停顿区表情体检：撇眼/闭眼/下瞟帧定位 + 建议切点 | 第 4 步，必跑（与 word_audit 同批） |
 | `align_sync.py` | 成片实测时间戳 → 模糊对齐字幕短语（含繁简归一化） | 变速成片字幕实测校准 |

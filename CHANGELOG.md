@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 - 2026-11-29
+
+### Added
+- 字幕烧录可逆（铁律级）：烧录前归档「未烧字幕定稿片 + .ass + 词级时间轴」三件套；改样式 = 改 .ass 从定稿片重烧，分钟级零画质损失
+- 带字幕输入形态检测（软字幕/外挂字幕/烧录字幕三分法）：禁止见带字幕视频就判"做不了"，按形态给字幕层权限
+- whisper.cpp 自动兜底（`fallback_whispercpp.py`）：ctranslate2 segfault 时自动下载预编译主程序 + ggml 模型（走 hf-mirror 镜像）继续转写，产出与主路线同构
+- 转写 `--model auto`：按 CPU 核数自动选档（≥12 核 medium / ≥6 核 small / 其余 base），低配机器速度换精度
+- 转写进度可视化：百分比进度逐行刷新 + 素材时长/预计耗时预告，不再"以为卡死"
+- SKILL.md「首次使用预期」表：模型下载体积、CPU 转写耗时、兜底下载的等待量与告知话术
+
+### Fixed
+- **跨平台字体崩溃**：gen_cover.py 写死 `C:/Windows/Fonts` 在 Mac 直接崩 → Noto Sans SC（OFL）打包进 `scripts/fonts/`，加载改四级兜底（技能内 → Windows 系统 → Mac/Linux 系统 → 报错指引）
+- **模型缓存写死盘符**：HF_HOME 固定 E:/ 在无 E 盘机器失效 → 有 E 盘才启用，否则默认用户缓存目录
+
 ## 1.2.0 - 2026-11-18
 
 ### Added

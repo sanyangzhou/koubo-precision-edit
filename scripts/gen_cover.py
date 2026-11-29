@@ -16,16 +16,35 @@ import argparse, os, sys, subprocess
 import numpy as np
 import cv2
 
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+BUNDLED_FONT = os.path.join(_SCRIPT_DIR, 'fonts', 'NotoSansSC-Regular.ttf')  # 随技能分发，Noto OFL 许可
 WIN_FONT = 'C:/Windows/Fonts/msyhbd.ttc'   # 微软雅黑 Bold
 WIN_FONT_REG = 'C:/Windows/Fonts/msyh.ttc'
 
 
 def load_font(size, bold=True):
+    """字体三级兜底：技能内打包字体（Win/Mac 通用）→ Windows 系统字体 → 明确报错。
+
+    2026-11-29：旧版写死 C:/Windows/Fonts，Mac 用户封面直接崩；Noto.ttf 打包后彻底解决。
+    技能内字体只有 Regular 一个字重——标题靠 stroke_width 提供粗度，观感一致。
+    """
     from PIL import ImageFont
-    path = WIN_FONT if bold and os.path.exists(WIN_FONT) else WIN_FONT_REG
-    if not os.path.exists(path):
-        path = 'C:/Windows/Fonts/simhei.ttf'  # 兜底黑体
-    return ImageFont.truetype(path, size)
+    if os.path.exists(BUNDLED_FONT):
+        return ImageFont.truetype(BUNDLED_FONT, size)
+    # Windows 系统字体兜底
+    candidates = [WIN_FONT, WIN_FONT_REG, 'C:/Windows/Fonts/simhei.ttf']
+    for path in candidates:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    # Mac/Linux 系统常见 CJK 字体兜底
+    for path in ('/System/Library/Fonts/PingFang.ttc',
+                 '/System/Library/Fonts/STHeiti Medium.ttc',
+                 '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'):
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    raise RuntimeError(
+        '找不到任何可用中文字体（技能内 fonts/NotoSansSC-Regular.ttf 丢失且系统无中文字体）。'
+        '请从 https://fonts.google.com/noto 下载 Noto Sans SC 放到 scripts/fonts/ 目录')
 
 
 def pick_best_frame(video, t0, t1, n=14):
@@ -101,12 +120,27 @@ def split_balanced(title, max_per_line=7):
     return lines
 
 
-def bottom_mask(img, frac=0.16):
-    """底部渐变暗条：盖住源视频自带字幕，避免与封面标题打架（柔和渐变，不做成黑块）"""
+def bottom_mask(img, frac=0.34):
+    """底部处理三连：局部模糊（杀掉源视频自带字幕，文字读不出）→ 渐变压暗 → 羽化过渡。
+
+    实测教训（11月29日封面）：旧版只做轻微压暗（底部16%、alpha 73%*t^2.5），
+    对「字幕位置偏高」的片（烧录字幕出现在封面 80% 高度处）完全无效，
+    原字幕与封面标题打架。blur+压暗+羽化三连无痕解决。
+    """
     h = img.shape[0]
+    # 1) 局部模糊：70% 以下区域高斯模糊，文字笔画消失；顶部 80px 羽化防硬边
+    y0b = int(h * 0.70)
+    band = img[y0b:h]
+    blurred = cv2.GaussianBlur(img, (31, 31), 18)[y0b:h]
+    fh = min(80, h - y0b)
+    ramp = np.linspace(0, 1, fh, dtype=np.float32)[:, None, None]
+    ones = np.ones((h - y0b - fh, 1, 1), dtype=np.float32)
+    am = np.concatenate([ramp, ones], axis=0)
+    img[y0b:h] = (blurred * am + band.astype(np.float32) * (1 - am)).astype(np.uint8)
+    # 2) 渐变压暗：底缘最深 ~88%，向上快速变透明
     y0 = int(h * (1 - frac))
     t = (np.arange(y0, h, dtype=np.float32) - y0) / (h - y0)
-    alpha = (185 * t ** 2.5 / 255.0)[:, None, None]   # 底缘最多 ~73% 压暗（盖源字幕），向上快速变透明
+    alpha = (225 * t ** 1.4 / 255.0)[:, None, None]
     band = img[y0:h].astype(np.float32)
     dark = np.array([8, 6, 4], dtype=np.float32)
     img[y0:h] = (band * (1 - alpha) + dark * alpha).astype(np.uint8)
