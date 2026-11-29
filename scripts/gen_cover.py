@@ -17,7 +17,8 @@ import numpy as np
 import cv2
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-BUNDLED_FONT = os.path.join(_SCRIPT_DIR, 'fonts', 'NotoSansSC-Regular.ttf')  # 随技能分发，Noto OFL 许可
+BUNDLED_FONT = os.path.join(_SCRIPT_DIR, 'NotoSansSC-Regular.ttf')  # 随技能分发，Noto OFL 许可
+# 注意：平台限制技能包仅两级目录，字体不能放 scripts/fonts/ 子目录
 WIN_FONT = 'C:/Windows/Fonts/msyhbd.ttc'   # 微软雅黑 Bold
 WIN_FONT_REG = 'C:/Windows/Fonts/msyh.ttc'
 
@@ -108,8 +109,8 @@ def load_font(size, bold=True, text=None):
     if os.path.exists(BUNDLED_FONT):  # 系统全没有，宁可子集渲染（可能个别缺字）也不直接死
         return ImageFont.truetype(BUNDLED_FONT, size)
     raise RuntimeError(
-        '找不到任何可用中文字体（技能内 fonts/NotoSansSC-Regular.ttf 丢失且系统无中文字体）。'
-        '请从 https://fonts.google.com/noto 下载 Noto Sans SC 放到 scripts/fonts/ 目录')
+        '找不到任何可用中文字体（技能内 scripts/NotoSansSC-Regular.ttf 丢失且系统无中文字体）。'
+        '请从 https://fonts.google.com/noto 下载 Noto Sans SC 放到 scripts/ 目录')
 
 
 def pick_best_frame(video, t0, t1, n=14):
